@@ -1,5 +1,4 @@
 name: Notify Telegram
-
 on:
   workflow_dispatch:
   workflow_run:
@@ -19,7 +18,10 @@ jobs:
           set -euo pipefail
           test -n "$TELEGRAM_BOT_TOKEN"
           test -n "$TELEGRAM_CHAT_ID"
+          RESULT_URL="https://dr-jssong.github.io/rnd-notices/"
+          MESSAGE=$(printf '오늘의 R&amp;D 신규공고 검색 결과\n\n<a href="%s">결과 페이지 열기</a>' "$RESULT_URL")
           curl --fail --silent --show-error --request POST \
             --url "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
-            --data-urlencode "text=오늘의 R&D 신규공고 검색 결과\nhttps://dr-jssong.github.io/rnd-notices/"
+            --data-urlencode "text=${MESSAGE}" \
+            --data-urlencode "parse_mode=HTML"
