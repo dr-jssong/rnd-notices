@@ -75,8 +75,7 @@ jobs:
           DATE=$(TZ=Asia/Seoul date +%F)
           URL="https://dr-jssong.github.io/rnd-notices/results/recent_notices-$DATE.html"
           if [ -n "${TG_TOKEN}" ]; then
-            curl --fail --silent --show-error --max-time 20 -X POST "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" --data-urlencode "chat_id=${TG_CHAT_ID}" --data-urlencode "text=오늘의 R&D 공고·조사 현황
-${URL}" --data-urlencode "disable_web_page_preview=false"
+            curl --fail --silent --show-error --max-time 20 -X POST "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" --data-urlencode "chat_id=${TG_CHAT_ID}" --data-urlencode "text=오늘의 R&D 공고·조사 현황 ${URL}" --data-urlencode "disable_web_page_preview=false"
           fi
           echo "Published: ${URL}"
 
