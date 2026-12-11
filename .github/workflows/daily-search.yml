@@ -2,7 +2,7 @@ name: Daily R&D notice search
 on:
   workflow_dispatch:
   schedule:
-    - cron: '20 8 * * *'
+    - cron: '45 8 * * *'
 permissions:
   contents: write
 jobs:
