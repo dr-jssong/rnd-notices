@@ -1,0 +1,10 @@
+# R&D notice search sources
+KEITI|https://www.keiti.re.kr/site/keiti/ex/board/List.do?cbIdx=277
+KETEP|https://ketep.re.kr/board?menuId=MENU002080100000000&siteId=SITE00002&boardId=BOARD00022
+S-Rome 과제|https://srome.keit.re.kr/srome/biz/perform/opnnPrpsl/retrieveTaskAnncmListView.do?prgmId=XPG201040000
+S-Rome 수요조사|https://srome.keit.re.kr/srome/biz/perform/opnnPrpsl/retrieveDmndSrvyLstView.do?prgmId=XPG201010000
+S-Rome 인터넷공시|https://srome.keit.re.kr/srome/biz/perform/opnnPrpsl/retrieveIntrnDsclsLstView.do?prgmId=XPG201020000
+중소벤처기업부|https://www.mss.go.kr/site/smba/ex/bbs/List.do?cbIdx=310
+KISA|https://www.kisa.or.kr/401
+한국연구재단|https://www.nrf.re.kr/page/362?menuNo=362&bizNotGubn=guide
+NTIS|https://www.ntis.go.kr/rndgate/eg/un/ra/mng.do
