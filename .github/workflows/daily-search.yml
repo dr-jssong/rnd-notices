@@ -1,0 +1,80 @@
+name: Daily R&D notice search
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '20 7 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  search-publish-notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Collect notices and build HTML
+        shell: bash
+        run: |
+          python - <<'PY'
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+          from html import escape
+          import re
+          today = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
+          rows = []
+          for raw in Path("job-search-sites.txt").read_text(encoding="utf-8").splitlines():
+              raw = raw.strip()
+              if not raw or raw.startswith("#") or "|" not in raw:
+                  continue
+              name, url = raw.split("|", 1)
+              title, status, excerpt = name.strip(), "확인 실패", "사이트에 접속하지 못했습니다."
+              try:
+                  req = Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                  body = urlopen(req, timeout=20).read().decode("utf-8", "ignore")
+                  found = re.search(r"<title[^>]*>(.*?)</title>", body, re.I | re.S)
+                  if found:
+                      title = re.sub(r"\\s+", " ", re.sub(r"<[^>]+>", "", found.group(1))).strip() or name.strip()
+                  text = re.sub(r"\\s+", " ", re.sub(r"<[^>]+>", " ", body)).strip()
+                  excerpt = text[:240] if text else "페이지에 표시된 텍스트가 없습니다."
+                  status = "접속 확인"
+              except Exception as exc:
+                  excerpt = f"접속 오류: {type(exc).__name__}"
+              rows.append((name.strip(), url, title, status, excerpt))
+          style = "body{font-family:system-ui;margin:2rem;color:#17202a;background:#f6f8fa}main{max-width:1200px;margin:auto;background:white;padding:2rem;border-radius:12px}h1{margin-top:0}.meta{color:#57606a}table{width:100%;border-collapse:collapse;margin-top:1rem}th,td{padding:.75rem;border-bottom:1px solid #d0d7de;text-align:left;vertical-align:top}th{background:#f6f8fa}a{color:#0969da}.ok{color:#1a7f37;font-weight:600}.fail{color:#cf222e;font-weight:600}"
+          table = "".join(f"<tr><td><strong>{escape(n)}</strong></td><td><a href='{escape(u, quote=True)}' target='_blank' rel='noopener'>{escape(t)}</a></td><td class='{('ok' if s == '접속 확인' else 'fail')}'>{escape(s)}</td><td>{escape(x)}</td></tr>" for n,u,t,s,x in rows)
+          html = f"<!doctype html><html lang='ko'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>R&D 공고 검색 결과 {today}</title><style>{style}</style></head><body><main><h1>R&D 공고 검색 결과</h1><p class='meta'>검색일: {today} (KST) · sites.txt 등록 사이트 {len(rows)}곳</p><table><thead><tr><th>기관</th><th>페이지</th><th>상태</th><th>확인 내용</th></tr></thead><tbody>{table}</tbody></table></main></body></html>"
+          out = Path("results")
+          out.mkdir(exist_ok=True)
+          (out / f"site-search-results-{today}.html").write_text(html, encoding="utf-8")
+          (out / f"recent_notices-{today}.html").write_text(html, encoding="utf-8")
+          (out / "index.html").write_text(html, encoding="utf-8")
+          Path("latest-result.txt").write_text(f"results/recent_notices-{today}.html", encoding="utf-8")
+          PY
+
+      - name: Publish generated files
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results latest-result.txt
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish daily R&D notice results"
+            git push
+          fi
+
+      - name: Notify Telegram
+        if: ${{ secrets.TELEGRAM_BOT_TOKEN != '' && secrets.TELEGRAM_CHAT_ID != '' }}
+        shell: bash
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          DATE=$(TZ=Asia/Seoul date +%F)
+          URL="https://dr-jssong.github.io/rnd-notices/results/recent_notices-$DATE.html"
+          TEXT="오늘의 R&D 신규공고 검색 결과%0A<a href='$URL'>표 형식 결과 열기</a>"
+          curl --fail-with-body --retry 3 --retry-delay 5 --get "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=${TEXT}" --data-urlencode "parse_mode=HTML"
