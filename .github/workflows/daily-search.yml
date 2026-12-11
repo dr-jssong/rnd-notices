@@ -19,26 +19,21 @@ jobs:
           from pathlib import Path
           from urllib.request import Request, urlopen
           from html import escape
-          import re
-          d = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
-          rows = []
+          d=datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
+          rows=[]
           for line in Path("job-search-sites.txt").read_text(encoding="utf-8").splitlines():
-              if not line.strip() or line.lstrip().startswith("#") or "|" not in line:
-                  continue
-              name, url = [x.strip() for x in line.split("|", 1)]
-              try:
-                  urlopen(Request(url, headers={"User-Agent":"Mozilla/5.0"}), timeout=20).read(512)
-                  state = "접속 확인"
-              except Exception as e:
-                  state = "확인 실패"
-              rows.append((name, url, state))
-          body = "".join(f"<tr><td>{escape(n)}</td><td><a href='{escape(u, quote=True)}' target='_blank' rel='noopener'>{escape(u)}</a></td><td>{s}</td></tr>" for n,u,s in rows)
-          css = "body{font-family:system-ui;margin:2rem;background:#f6f8fa}main{max-width:1200px;margin:auto;background:#fff;padding:2rem;border-radius:12px}table{width:100%;border-collapse:collapse}th,td{padding:.7rem;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}th{background:#f0f2f4}a{color:#0969da;word-break:break-all}"
-          page = f"<!doctype html><html lang='ko'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>R&D 공고 검색 결과 {d}</title><style>{css}</style><main><h1>R&D 공고 검색 결과</h1><p>검색일: {d} (KST) · 등록 사이트 {len(rows)}곳</p><table><thead><tr><th>기관</th><th>검색 사이트</th><th>상태</th></tr></thead><tbody>{body}</tbody></table></main>"
-          out = Path("results"); out.mkdir(exist_ok=True)
-          (out/f"site-search-results-{d}.html").write_text(page, encoding="utf-8")
-          (out/f"recent_notices-{d}.html").write_text(page, encoding="utf-8")
-          (out/"index.html").write_text(page, encoding="utf-8")
+              if not line.strip() or line.lstrip().startswith("#") or "|" not in line: continue
+              name,url=[x.strip() for x in line.split("|",1)]
+              try: urlopen(Request(url,headers={"User-Agent":"Mozilla/5.0"}),timeout=20).read(512); state="접속 확인"
+              except Exception: state="확인 실패"
+              rows.append((name,url,state))
+          body="".join(f"<tr><td>{escape(n)}</td><td><a href='{escape(u,quote=True)}' target='_blank'>{escape(u)}</a></td><td>{s}</td></tr>" for n,u,s in rows)
+          css="body{font-family:system-ui;margin:2rem;background:#f6f8fa}main{max-width:1200px;margin:auto;background:#fff;padding:2rem;border-radius:12px}table{width:100%;border-collapse:collapse}th,td{padding:.7rem;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}th{background:#f0f2f4}a{color:#0969da;word-break:break-all}"
+          page=f"<!doctype html><html lang='ko'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>R&D 공고 검색 결과 {d}</title><style>{css}</style><main><h1>R&D 공고 검색 결과</h1><p>검색일: {d} (KST) · 등록 사이트 {len(rows)}곳</p><table><thead><tr><th>기관</th><th>검색 사이트</th><th>상태</th></tr></thead><tbody>{body}</tbody></table></main>"
+          out=Path("results"); out.mkdir(exist_ok=True)
+          (out/f"site-search-results-{d}.html").write_text(page,encoding="utf-8")
+          (out/f"recent_notices-{d}.html").write_text(page,encoding="utf-8")
+          (out/"index.html").write_text(page,encoding="utf-8")
           PY
       - name: Publish reports
         shell: bash
@@ -46,20 +41,16 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add results
-          if ! git diff --cached --quiet; then
-            git commit -m "Publish daily R&D notice results"
-            git push
-          fi
+          if ! git diff --cached --quiet; then git commit -m "Publish daily R&D notice results"; git push; fi
       - name: Notify Telegram
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         shell: bash
         run: |
-          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
-            echo "Telegram secrets are not configured; notification skipped."
-            exit 0
-          fi
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then echo "Telegram secrets are not configured; notification skipped."; exit 0; fi
           d=$(TZ=Asia/Seoul date +%F)
           url="https://dr-jssong.github.io/rnd-notices/results/recent_notices-$d.html"
-          curl --fail-with-body --retry 3 --retry-delay 5 --get "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=오늘의 R&D 신규공고 검색 결과\n$url" --data-urlencode "parse_mode=HTML"
+          text=$(printf '오늘의 R&D 신규공고 검색 결과
+%s' "$url")
+          curl --fail-with-body --retry 3 --retry-delay 5 --get "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=$text" --data-urlencode "parse_mode=HTML"
